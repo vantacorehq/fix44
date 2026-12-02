@@ -43,6 +43,12 @@ int main() {
     check(fields.size() == 4, "tiny size");
     check(fields[2].tag == 35 && fields[2].value == "0", "heartbeat type");
     fails(fix44::Err::Checksum, "bad sum", [&] { fix44::decode(tiny + "10=000\x01"); });
+    fails(fix44::Err::Length, "oversized wire", [&] {
+        fix44::decode(std::string(fix44::MAX_MESSAGE_BYTES + 1, 'x'));
+    });
+    fails(fix44::Err::Length, "oversized encoded value", [&] {
+        fix44::encode({{35, std::string(fix44::MAX_MESSAGE_BYTES, 'x')}});
+    });
     fails(fix44::Err::Length, "bad len", [&] {
         std::string bad = tiny;
         auto p = bad.find("9=5");
