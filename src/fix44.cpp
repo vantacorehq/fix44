@@ -62,7 +62,7 @@ Field parse_field(const std::string& raw) {
     if (eq == std::string::npos || eq == 0) {
         throw Error(Err::Format, "tag");
     }
-    if (raw[0] == '0') {
+    if (raw[0] == '0' || eq > 6) {
         throw Error(Err::Format, "tag");
     }
     int tag = 0;
@@ -126,7 +126,7 @@ bool price_text(const std::string& s) {
 std::string encode(const std::vector<Field>& body) {
     std::string payload;
     for (const auto& f : body) {
-        if (f.tag == 8 || f.tag == 9 || f.tag == 10 || f.tag <= 0) {
+        if (f.tag == 8 || f.tag == 9 || f.tag == 10 || f.tag <= 0 || f.tag > 100000) {
             throw Error(Err::Format, "tag reserved or bad");
         }
         reject_value(f.value);
