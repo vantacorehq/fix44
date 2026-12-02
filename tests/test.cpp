@@ -139,21 +139,34 @@ int main() {
         fix44::parties(fix44::decode(fix44::encode(duplicate)));
     });
     fails(fix44::Err::Value, "non-printable decoded value", [&] {
-        std::string bad_body = std::string("35=") + '\\n' + fix44::SOH;
-        std::string bad = std::string("8=FIX.4.4") + fix44::SOH +
-                          "9=" + std::to_string(bad_body.size()) + fix44::SOH + bad_body;
+        std::string bad_body = "35=";
+        bad_body.push_back('\n');
+        bad_body.push_back(fix44::SOH);
+        std::string bad = "8=FIX.4.4";
+        bad.push_back(fix44::SOH);
+        bad += "9=";
+        bad += std::to_string(bad_body.size());
+        bad.push_back(fix44::SOH);
+        bad += bad_body;
         char sum_field[16];
-        std::snprintf(sum_field, sizeof sum_field, "10=%03d\\x01", manual_sum(bad));
+        std::snprintf(sum_field, sizeof sum_field, "10=%03d", manual_sum(bad));
         bad += sum_field;
+        bad.push_back(fix44::SOH);
         fix44::decode(bad);
     });
     fails(fix44::Err::Format, "reserved framing tag in body", [&] {
-        std::string bad_body = std::string("8=FIX.4.4") + fix44::SOH;
-        std::string bad = std::string("8=FIX.4.4") + fix44::SOH +
-                          "9=" + std::to_string(bad_body.size()) + fix44::SOH + bad_body;
+        std::string bad_body = "8=FIX.4.4";
+        bad_body.push_back(fix44::SOH);
+        std::string bad = "8=FIX.4.4";
+        bad.push_back(fix44::SOH);
+        bad += "9=";
+        bad += std::to_string(bad_body.size());
+        bad.push_back(fix44::SOH);
+        bad += bad_body;
         char sum_field[16];
-        std::snprintf(sum_field, sizeof sum_field, "10=%03d\\x01", manual_sum(bad));
+        std::snprintf(sum_field, sizeof sum_field, "10=%03d", manual_sum(bad));
         bad += sum_field;
+        bad.push_back(fix44::SOH);
         fix44::decode(bad);
     });
 
