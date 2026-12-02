@@ -127,6 +127,16 @@ int main() {
     char lck[16];
     std::snprintf(lck, sizeof lck, "10=%03d\x01", manual_sum(lead));
     fails(fix44::Err::Format, "lead tag", [&] { fix44::decode(lead + lck); });
+    fails(fix44::Err::Format, "oversized tag rejected by encoder", [&] {
+        fix44::encode({{100001, "x"}});
+    });
+    fails(fix44::Err::Format, "long tag rejected before integer overflow", [&] {
+        const std::string payload = "999999999999999999999999=1\\x01";
+        std::string malformed = "8=FIX.4.4\\x01" + "9=" + std::to_string(payload.size()) + "\\x01" + payload;
+        char checksum[16];
+        std::snprintf(checksum, sizeof checksum, "10=%03d\\x01", manual_sum(malformed));
+        fix44::decode(malformed + checksum);
+    });
 
     fails(fix44::Err::Format, "duplicate required tag", [&] {
         auto duplicate = body;
