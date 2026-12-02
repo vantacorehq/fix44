@@ -34,6 +34,9 @@ std::vector<std::string> split(std::string_view wire) {
             if (cur.empty()) {
                 throw Error(Err::Format, "empty field");
             }
+            if (out.size() >= MAX_FIELDS) {
+                throw Error(Err::Length, "too many FIX fields");
+            }
             out.push_back(cur);
             cur.clear();
         } else {
@@ -124,10 +127,21 @@ bool price_text(const std::string& s) {
 }  // namespace
 
 std::string encode(const std::vector<Field>& body) {
+    if (body.size() > MAX_FIELDS) {
+        throw Error(Err::Length, "too many FIX fields");
+    }
     std::string payload;
+    payload.reserve(body.size() * 16);
     for (const auto& f : body) {
         if (f.tag == 8 || f.tag == 9 || f.tag == 10 || f.tag <= 0 || f.tag > 100000) {
             throw Error(Err::Format, "tag reserved or bad");
+        }
+        const std::size_t tag_bytes = std::to_string(f.tag).size();
+        constexpr std::size_t framing_reserve = 64;
+        if (payload.size() > MAX_MESSAGE_BYTES - framing_reserve
+            || f.value.size() > MAX_MESSAGE_BYTES - framing_reserve - payload.size()
+            || tag_bytes + 2 > MAX_MESSAGE_BYTES - framing_reserve - payload.size() - f.value.size()) {
+            throw Error(Err::Length, "message too large");
         }
         reject_value(f.value);
         payload += std::to_string(f.tag);
@@ -150,6 +164,9 @@ std::string encode(const std::vector<Field>& body) {
 }
 
 std::vector<Field> decode(std::string_view wire) {
+    if (wire.size() > MAX_MESSAGE_BYTES) {
+        throw Error(Err::Length, "message too large");
+    }
     auto raw = split(wire);
     if (raw.size() < 3) {
         throw Error(Err::Format, "too short");
