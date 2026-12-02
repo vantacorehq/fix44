@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -9,6 +10,8 @@
 namespace fix44 {
 
 constexpr char SOH = '\x01';
+constexpr std::size_t MAX_MESSAGE_BYTES = 1u << 20;
+constexpr std::size_t MAX_FIELDS = 65'536;
 
 enum class Err { Format, Length, Checksum, Required, Value };
 
