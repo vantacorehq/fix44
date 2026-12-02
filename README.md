@@ -21,6 +21,7 @@ make test
 - CheckSum is the sum of every byte before `10=`, modulo 256, written as three digits.
 - Values are printable ASCII; both encoding and decoding reject control bytes and non-ASCII values. SOH is the delimiter and cannot appear inside a value.
 - Tag numbers have no leading zero. `8`, `9` and `10` are added by `encode` and rejected if the caller tries to pass them.
+- Messages are capped at 1 MiB and 65,536 fields on both encode and decode to bound parser memory.
 
 `encode` keeps the body fields in the order given. It does not reorder them to the dictionary.
 
