@@ -43,6 +43,20 @@ std::vector<std::string> split(std::string_view wire) {
     return out;
 }
 
+const std::string* unique_find(const std::vector<Field>& fields, int tag) {
+    const std::string* found = nullptr;
+    for (const auto& field : fields) {
+        if (field.tag != tag) {
+            continue;
+        }
+        if (found != nullptr) {
+            throw Error(Err::Format, "duplicate tag " + std::to_string(tag));
+        }
+        found = &field.value;
+    }
+    return found;
+}
+
 Field parse_field(const std::string& raw) {
     auto eq = raw.find('=');
     if (eq == std::string::npos || eq == 0) {
@@ -64,7 +78,9 @@ Field parse_field(const std::string& raw) {
     if (tag == 0) {
         throw Error(Err::Format, "tag");
     }
-    return Field{tag, raw.substr(eq + 1)};
+    std::string value = raw.substr(eq + 1);
+    reject_value(value);
+    return Field{tag, std::move(value)};
 }
 
 bool positive_int(const std::string& s) {
@@ -152,6 +168,11 @@ std::vector<Field> decode(std::string_view wire) {
     if (fields.back().tag != 10 || fields.back().value.size() != 3) {
         throw Error(Err::Format, "CheckSum");
     }
+    for (size_t i = 2; i + 1 < fields.size(); ++i) {
+        if (fields[i].tag == 8 || fields[i].tag == 9 || fields[i].tag == 10) {
+            throw Error(Err::Format, "reserved framing tag in body");
+        }
+    }
     auto last = wire.rfind(SOH, wire.size() - 2);
     if (last == std::string_view::npos) {
         throw Error(Err::Format, "tail");
@@ -195,7 +216,7 @@ const std::string* find(const std::vector<Field>& fields, int tag) {
 
 void require_header(const std::vector<Field>& fields) {
     auto need = [&](int tag) {
-        auto* v = find(fields, tag);
+        auto* v = unique_find(fields, tag);
         if (v == nullptr || v->empty()) {
             throw Error(Err::Required, std::to_string(tag));
         }
@@ -212,12 +233,12 @@ void require_header(const std::vector<Field>& fields) {
 
 void require_new_order(const std::vector<Field>& fields) {
     require_header(fields);
-    auto* mt = find(fields, 35);
+    auto* mt = unique_find(fields, 35);
     if (mt == nullptr || *mt != "D") {
         throw Error(Err::Value, "MsgType");
     }
     auto need = [&](int tag) {
-        auto* v = find(fields, tag);
+        auto* v = unique_find(fields, tag);
         if (v == nullptr || v->empty()) {
             throw Error(Err::Required, std::to_string(tag));
         }
@@ -249,7 +270,7 @@ void require_new_order(const std::vector<Field>& fields) {
             throw Error(Err::Value, "Price");
         }
     } else if (typ == "1") {
-        if (find(fields, 44) != nullptr) {
+        if (unique_find(fields, 44) != nullptr) {
             throw Error(Err::Value, "market with price");
         }
     } else {
@@ -264,6 +285,11 @@ std::vector<Party> parties(const std::vector<Field>& fields) {
             continue;
         }
         if (fields[i].value == "0") {
+            for (size_t j = i + 1; j < fields.size(); ++j) {
+                if (fields[j].tag == 453) {
+                    throw Error(Err::Format, "duplicate NoPartyIDs");
+                }
+            }
             return out;
         }
         if (!positive_int(fields[i].value)) {
@@ -279,6 +305,12 @@ std::vector<Party> parties(const std::vector<Field>& fields) {
         if (i + 1 > fields.size() ||
             static_cast<size_t>(n) > (fields.size() - (i + 1)) / 3) {
             throw Error(Err::Format, "party group short");
+        }
+        const size_t group_end = i + 1 + static_cast<size_t>(n) * 3;
+        for (size_t j = group_end; j < fields.size(); ++j) {
+            if (fields[j].tag == 453) {
+                throw Error(Err::Format, "duplicate NoPartyIDs");
+            }
         }
         for (int k = 0; k < n; ++k) {
             const auto& a = fields[i + 1 + static_cast<size_t>(k) * 3];
