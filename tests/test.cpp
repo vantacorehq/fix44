@@ -128,6 +128,35 @@ int main() {
     std::snprintf(lck, sizeof lck, "10=%03d\x01", manual_sum(lead));
     fails(fix44::Err::Format, "lead tag", [&] { fix44::decode(lead + lck); });
 
+    fails(fix44::Err::Format, "duplicate required tag", [&] {
+        auto duplicate = body;
+        duplicate.push_back({35, "D"});
+        fix44::require_new_order(fix44::decode(fix44::encode(duplicate)));
+    });
+    fails(fix44::Err::Format, "duplicate party group", [&] {
+        auto duplicate = body;
+        duplicate.push_back({453, "0"});
+        fix44::parties(fix44::decode(fix44::encode(duplicate)));
+    });
+    fails(fix44::Err::Value, "non-printable decoded value", [&] {
+        std::string bad_body = std::string("35=") + '\\n' + fix44::SOH;
+        std::string bad = std::string("8=FIX.4.4") + fix44::SOH +
+                          "9=" + std::to_string(bad_body.size()) + fix44::SOH + bad_body;
+        char sum_field[16];
+        std::snprintf(sum_field, sizeof sum_field, "10=%03d\\x01", manual_sum(bad));
+        bad += sum_field;
+        fix44::decode(bad);
+    });
+    fails(fix44::Err::Format, "reserved framing tag in body", [&] {
+        std::string bad_body = std::string("8=FIX.4.4") + fix44::SOH;
+        std::string bad = std::string("8=FIX.4.4") + fix44::SOH +
+                          "9=" + std::to_string(bad_body.size()) + fix44::SOH + bad_body;
+        char sum_field[16];
+        std::snprintf(sum_field, sizeof sum_field, "10=%03d\\x01", manual_sum(bad));
+        bad += sum_field;
+        fix44::decode(bad);
+    });
+
     std::cout << "fix44: " << checks << " checks passed\n";
     return 0;
 }
