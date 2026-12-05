@@ -128,6 +128,15 @@ int main() {
     auto zero = hb;
     zero.push_back({453, "0"});
     check(fix44::parties(zero).empty(), "zero parties");
+    fails(fix44::Err::Format, "orphan party fields", [&] {
+        fix44::parties({{448, "P1"}, {447, "D"}, {452, "1"}});
+    });
+    fails(fix44::Err::Format, "party fields with zero count", [&] {
+        fix44::parties({{453, "0"}, {448, "P1"}});
+    });
+    fails(fix44::Err::Format, "orphan party field after group", [&] {
+        fix44::parties({{453, "1"}, {448, "P1"}, {447, "D"}, {452, "1"}, {448, "P2"}});
+    });
 
     std::string lead = std::string("8=FIX.4.4\x01") + "9=5\x01" + "01=X\x01";
     char lck[16];

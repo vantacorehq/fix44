@@ -296,59 +296,78 @@ void require_new_order(const std::vector<Field>& fields) {
 }
 
 std::vector<Party> parties(const std::vector<Field>& fields) {
-    std::vector<Party> out;
+    size_t count_index = fields.size();
     for (size_t i = 0; i < fields.size(); ++i) {
-        if (fields[i].tag != 453) {
-            continue;
-        }
-        if (fields[i].value == "0") {
-            for (size_t j = i + 1; j < fields.size(); ++j) {
-                if (fields[j].tag == 453) {
-                    throw Error(Err::Format, "duplicate NoPartyIDs");
-                }
+        if (fields[i].tag == 453) {
+            if (count_index != fields.size()) {
+                throw Error(Err::Format, "duplicate NoPartyIDs");
             }
-            return out;
+            count_index = i;
         }
-        if (!positive_int(fields[i].value)) {
-            throw Error(Err::Value, "NoPartyIDs");
+    }
+
+    auto is_party_component = [](int tag) {
+        return tag == 448 || tag == 447 || tag == 452;
+    };
+    if (count_index == fields.size()) {
+        for (const auto& field : fields) {
+            if (is_party_component(field.tag)) {
+                throw Error(Err::Format, "party fields without NoPartyIDs");
+            }
         }
-        long long n = 0;
-        for (char ch : fields[i].value) {
-            n = n * 10 + (ch - '0');
+        return {};
+    }
+
+    const std::string& count = fields[count_index].value;
+    if (count == "0") {
+        for (size_t i = 0; i < fields.size(); ++i) {
+            if (i != count_index && is_party_component(fields[i].tag)) {
+                throw Error(Err::Format, "party fields with zero NoPartyIDs");
+            }
         }
+        return {};
+    }
+    if (!positive_int(count)) {
+        throw Error(Err::Value, "NoPartyIDs");
+    }
+    size_t n = 0;
+    for (char ch : count) {
+        n = n * 10 + static_cast<size_t>(ch - '0');
         if (n > 1024) {
             throw Error(Err::Value, "NoPartyIDs");
         }
-        if (i + 1 > fields.size() ||
-            static_cast<size_t>(n) > (fields.size() - (i + 1)) / 3) {
-            throw Error(Err::Format, "party group short");
+    }
+    if (n > (fields.size() - (count_index + 1)) / 3) {
+        throw Error(Err::Format, "party group short");
+    }
+    const size_t group_end = count_index + 1 + n * 3;
+    for (size_t i = 0; i < fields.size(); ++i) {
+        if ((i < count_index || i >= group_end) &&
+            (fields[i].tag == 453 || is_party_component(fields[i].tag))) {
+            throw Error(Err::Format, "orphan or duplicate party group field");
         }
-        const size_t group_end = i + 1 + static_cast<size_t>(n) * 3;
-        for (size_t j = group_end; j < fields.size(); ++j) {
-            if (fields[j].tag == 453) {
-                throw Error(Err::Format, "duplicate NoPartyIDs");
-            }
+    }
+
+    std::vector<Party> out;
+    out.reserve(n);
+    for (size_t k = 0; k < n; ++k) {
+        const auto& id = fields[count_index + 1 + k * 3];
+        const auto& source = fields[count_index + 2 + k * 3];
+        const auto& role = fields[count_index + 3 + k * 3];
+        if (id.tag != 448 || source.tag != 447 || role.tag != 452) {
+            throw Error(Err::Format, "party group");
         }
-        for (int k = 0; k < n; ++k) {
-            const auto& a = fields[i + 1 + static_cast<size_t>(k) * 3];
-            const auto& b = fields[i + 2 + static_cast<size_t>(k) * 3];
-            const auto& c = fields[i + 3 + static_cast<size_t>(k) * 3];
-            if (a.tag != 448 || b.tag != 447 || c.tag != 452) {
-                throw Error(Err::Format, "party group");
-            }
-            if (a.value.empty() || b.value.size() != 1 || !positive_int(c.value)) {
+        if (id.value.empty() || source.value.size() != 1 || !positive_int(role.value)) {
+            throw Error(Err::Value, "party");
+        }
+        int role_value = 0;
+        for (char ch : role.value) {
+            role_value = role_value * 10 + (ch - '0');
+            if (role_value > 2147483647) {
                 throw Error(Err::Value, "party");
             }
-            long long role = 0;
-            for (char ch : c.value) {
-                role = role * 10 + (ch - '0');
-            }
-            if (role > 2147483647LL) {
-                throw Error(Err::Value, "party");
-            }
-            out.push_back(Party{a.value, b.value[0], static_cast<int>(role)});
         }
-        return out;
+        out.push_back(Party{id.value, source.value[0], role_value});
     }
     return out;
 }
