@@ -365,10 +365,11 @@ std::vector<Party> parties(const std::vector<Field>& fields) {
         }
         int role_value = 0;
         for (char ch : role.value) {
-            role_value = role_value * 10 + (ch - '0');
-            if (role_value > 2147483647) {
+            const int digit = ch - '0';
+            if (role_value > (2147483647 - digit) / 10) {
                 throw Error(Err::Value, "party");
             }
+            role_value = role_value * 10 + digit;
         }
         out.push_back(Party{id.value, source.value[0], role_value});
     }

@@ -131,6 +131,12 @@ int main() {
     fails(fix44::Err::Value, "oversized party count", [&] {
         fix44::parties({{453, "999999999999999999"}});
     });
+    fails(fix44::Err::Value, "party role above int max", [&] {
+        fix44::parties({{453, "1"}, {448, "P1"}, {447, "D"}, {452, "2147483648"}});
+    });
+    check(fix44::parties({{453, "1"}, {448, "P1"}, {447, "D"}, {452, "2147483647"}})[0].role
+              == 2147483647,
+          "party role int max");
     fails(fix44::Err::Format, "orphan party fields", [&] {
         fix44::parties({{448, "P1"}, {447, "D"}, {452, "1"}});
     });
