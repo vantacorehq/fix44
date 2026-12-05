@@ -128,6 +128,9 @@ int main() {
     auto zero = hb;
     zero.push_back({453, "0"});
     check(fix44::parties(zero).empty(), "zero parties");
+    fails(fix44::Err::Value, "oversized party count", [&] {
+        fix44::parties({{453, "999999999999999999"}});
+    });
     fails(fix44::Err::Format, "orphan party fields", [&] {
         fix44::parties({{448, "P1"}, {447, "D"}, {452, "1"}});
     });
