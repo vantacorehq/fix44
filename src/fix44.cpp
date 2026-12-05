@@ -332,6 +332,9 @@ std::vector<Party> parties(const std::vector<Field>& fields) {
     }
     size_t n = 0;
     for (char ch : count) {
+        if (n > 102) {
+            throw Error(Err::Value, "NoPartyIDs");
+        }
         n = n * 10 + static_cast<size_t>(ch - '0');
         if (n > 1024) {
             throw Error(Err::Value, "NoPartyIDs");
