@@ -14,3 +14,12 @@ jobs:
       - uses: actions/checkout@v7
       - name: Build and run tests with warnings as errors
         run: make test
+
+  sanitizers:
+    name: AddressSanitizer and UBSan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build and run tests with runtime sanitizers
+        run: make clean test CXX=g++ CXXFLAGS="-std=c++17 -Wall -Wextra -Werror -O1 -g -fno-omit-frame-pointer -fsanitize=address,undefined"
